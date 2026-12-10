@@ -22,6 +22,17 @@ export const MAX_IMAGE_SIZE_MB = 10; // Images
 export const MAX_OTHER_SIZE_MB = 20; // Other files
 export const MAX_FILES_PER_CATEGORY = 3; // Maximum 3 files per category
 
+const SCAN_FILE_CATEGORIES: readonly FileCategory[] = [
+  FileCategory.SCAN_UPPER,
+  FileCategory.SCAN_LOWER,
+  FileCategory.SCAN_BITE,
+];
+
+/** Scan categories (upper, lower, bite) share STL/PLY types and MAX_FILE_SIZE_MB. */
+export function isScanCategory(category: FileCategory): boolean {
+  return SCAN_FILE_CATEGORIES.includes(category);
+}
+
 // Scan category type for drag and drop
 export type ScanCategory = 'upper' | 'lower' | 'bite';
 

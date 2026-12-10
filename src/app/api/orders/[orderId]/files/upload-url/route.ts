@@ -13,6 +13,7 @@ import {
   MAX_FILE_SIZE_MB,
   MAX_IMAGE_SIZE_MB,
   MAX_OTHER_SIZE_MB,
+  isScanCategory,
 } from '@/types/file';
 
 const uploadUrlSchema = z.object({
@@ -61,10 +62,7 @@ export async function POST(
           { status: 400 }
         );
       }
-    } else if (
-      validatedData.category === FileCategory.SCAN_UPPER ||
-      validatedData.category === FileCategory.SCAN_LOWER
-    ) {
+    } else if (isScanCategory(validatedData.category)) {
       if (!ALLOWED_SCAN_TYPES.includes(ext)) {
         return NextResponse.json(
           {
@@ -93,10 +91,7 @@ export async function POST(
     let maxSizeMB: number;
     if (validatedData.category === FileCategory.PHOTOGRAPH) {
       maxSizeMB = MAX_IMAGE_SIZE_MB;
-    } else if (
-      validatedData.category === FileCategory.SCAN_UPPER ||
-      validatedData.category === FileCategory.SCAN_LOWER
-    ) {
+    } else if (isScanCategory(validatedData.category)) {
       maxSizeMB = MAX_FILE_SIZE_MB;
     } else {
       maxSizeMB = MAX_OTHER_SIZE_MB;

@@ -15,6 +15,7 @@ import {
   MAX_IMAGE_SIZE_MB,
   MAX_OTHER_SIZE_MB,
   MAX_FILES_PER_CATEGORY,
+  isScanCategory,
 } from '@/types/file';
 
 interface FileData {
@@ -73,7 +74,7 @@ export function UploadModal({ orderId, onClose }: UploadModalProps) {
     if (cat === FileCategory.PHOTOGRAPH) {
       return ALLOWED_IMAGE_TYPES.join(',');
     }
-    if (cat === FileCategory.SCAN_UPPER || cat === FileCategory.SCAN_LOWER) {
+    if (isScanCategory(cat)) {
       return ALLOWED_SCAN_TYPES.join(',');
     }
     return [...ALLOWED_SCAN_TYPES, ...ALLOWED_IMAGE_TYPES, ...ALLOWED_OTHER_TYPES].join(',');
@@ -83,7 +84,7 @@ export function UploadModal({ orderId, onClose }: UploadModalProps) {
     if (cat === FileCategory.PHOTOGRAPH) {
       return MAX_IMAGE_SIZE_MB;
     }
-    if (cat === FileCategory.SCAN_UPPER || cat === FileCategory.SCAN_LOWER) {
+    if (isScanCategory(cat)) {
       return MAX_FILE_SIZE_MB;
     }
     return MAX_OTHER_SIZE_MB;
