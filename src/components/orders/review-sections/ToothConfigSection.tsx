@@ -5,6 +5,7 @@ import { Icons } from '@/components/ui/Icons';
 import { getToothConfigStatus, type ToothData } from '@/types/tooth';
 import { SHADE_SYSTEMS } from '@/types/order';
 import type { RestorationType } from '@prisma/client';
+import { groupIdenticalTeeth } from '@/lib/toothGrouping';
 
 interface ToothConfigSectionProps {
   teeth?: ToothData[];
@@ -146,24 +147,15 @@ function ToothGroupCard({ group }: ToothGroupCardProps) {
       <div className="flex items-center gap-3 px-4 py-3 bg-muted/30 border-b border-border">
         <div className="text-primary">{group.icon}</div>
         <h4 className="font-semibold text-foreground">{group.title}</h4>
-        <div className="flex items-center gap-1.5 ml-auto">
-          {group.teeth.map((tooth) => (
-            <span
-              key={tooth.toothNumber}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary font-bold text-sm"
-            >
-              {tooth.toothNumber}
-            </span>
-          ))}
-        </div>
       </div>
 
       {/* Teeth Details */}
       <div className="divide-y divide-border">
-        {group.teeth.map((tooth) => (
+        {groupIdenticalTeeth(group.teeth).map(({ label, teeth }) => (
           <ToothDetailRow
-            key={tooth.toothNumber}
-            tooth={tooth}
+            key={label}
+            label={label}
+            tooth={teeth[0]}
             showRestorationType={group.isImplant}
           />
         ))}
@@ -173,6 +165,8 @@ function ToothGroupCard({ group }: ToothGroupCardProps) {
 }
 
 interface ToothDetailRowProps {
+  /** Tooth numbers that share this configuration */
+  label: string;
   tooth: ToothData;
   showRestorationType: boolean;
 }
@@ -183,7 +177,7 @@ function getShadeSystemLabel(value: string): string | null {
   return system?.label ?? null;
 }
 
-function ToothDetailRow({ tooth, showRestorationType }: ToothDetailRowProps) {
+function ToothDetailRow({ label, tooth, showRestorationType }: ToothDetailRowProps) {
   const colorInfo = tooth.colorInfo as
     | {
         shadeCode?: string;
@@ -212,8 +206,8 @@ function ToothDetailRow({ tooth, showRestorationType }: ToothDetailRowProps) {
     <div className="px-4 py-3">
       <div className="flex items-start gap-3">
         {/* Tooth number badge */}
-        <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary text-primary-foreground font-bold text-sm shrink-0">
-          {tooth.toothNumber}
+        <div className="flex items-center justify-center min-w-10 h-10 px-3 rounded-full bg-primary text-primary-foreground font-bold text-sm shrink-0">
+          {label}
         </div>
 
         {/* Details */}

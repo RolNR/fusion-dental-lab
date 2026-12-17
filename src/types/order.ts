@@ -195,12 +195,22 @@ export const implantInfoSchema = z.object({
 // Occlusion schema
 export const occlusionSchema = z.object({
   tipoOclusion: z
-    .enum(['normal', 'clase_i', 'clase_ii', 'clase_iii', 'borde_a_borde', 'mordida_cruzada'])
+    .enum([
+      'normal',
+      'clase_i',
+      'clase_ii',
+      'clase_iii',
+      'borde_a_borde',
+      'mordida_cruzada',
+      'bruxismo',
+    ])
     .optional(),
   espacioInteroclusalSuficiente: z.boolean().optional(),
   solucionEspacioInsuficiente: z
     .enum(['reduccion_oclusal', 'aumento_vertical', 'ambas'])
     .optional(),
+  contactoProximal: z.enum(['ajustado', 'amplio']).optional(),
+  contactoOclusal: z.enum(['fuerte', 'ligero']).optional(),
 });
 
 // Shade system constants

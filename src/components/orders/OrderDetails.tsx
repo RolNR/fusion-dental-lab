@@ -1,3 +1,8 @@
+import {
+  getOcclusalContactLabel,
+  getOcclusionTypeLabel,
+  getProximalContactLabel,
+} from '@/lib/occlusionLabels';
 import { Order } from '@/types/order';
 import { ToothConfigSection } from './review-sections/ToothConfigSection';
 import { getInitialStatesSummary, InitialToothStatesMap } from '@/types/initial-tooth-state';
@@ -142,7 +147,7 @@ export function OrderDetails({ order, showDoctorInfo = false }: OrderDetailsProp
             <div>
               <dt className="text-sm font-medium text-muted-foreground">Tipo de Oclusión</dt>
               <dd className="mt-1 text-sm text-foreground capitalize">
-                {order.oclusionDiseno.tipoOclusion?.replace(/_/g, ' ') || 'No especificado'}
+                {getOcclusionTypeLabel(order.oclusionDiseno.tipoOclusion) || 'No especificado'}
               </dd>
             </div>
             <div>
@@ -157,13 +162,19 @@ export function OrderDetails({ order, showDoctorInfo = false }: OrderDetailsProp
                   : 'No especificado'}
               </dd>
             </div>
-            {order.oclusionDiseno.solucionEspacioInsuficiente && (
+            {getProximalContactLabel(order.oclusionDiseno) && (
               <div>
-                <dt className="text-sm font-medium text-muted-foreground">
-                  Solución para Espacio Insuficiente
-                </dt>
-                <dd className="mt-1 text-sm text-foreground capitalize">
-                  {order.oclusionDiseno.solucionEspacioInsuficiente.replace(/_/g, ' ')}
+                <dt className="text-sm font-medium text-muted-foreground">Contacto Proximal</dt>
+                <dd className="mt-1 text-sm text-foreground">
+                  {getProximalContactLabel(order.oclusionDiseno)}
+                </dd>
+              </div>
+            )}
+            {getOcclusalContactLabel(order.oclusionDiseno) && (
+              <div>
+                <dt className="text-sm font-medium text-muted-foreground">Contacto Oclusal</dt>
+                <dd className="mt-1 text-sm text-foreground">
+                  {getOcclusalContactLabel(order.oclusionDiseno)}
                 </dd>
               </div>
             )}

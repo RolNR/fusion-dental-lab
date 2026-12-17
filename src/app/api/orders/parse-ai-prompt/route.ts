@@ -3,10 +3,9 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { Anthropic } from '@posthog/ai';
 import { captureApiError, getPostHogClient } from '@/lib/posthog-server';
+import { AI_MAX_TOKENS, AI_MODEL, AI_REQUEST_OPTIONS } from '@/lib/ai';
 
 // AI Configuration
-const AI_MODEL = 'claude-sonnet-4-20250514';
-const AI_MAX_TOKENS = 2048; // Increased to accommodate comprehensive order data
 
 /**
  * System prompt for extracting dental order information from natural language
@@ -134,7 +133,7 @@ Debes devolver ÚNICAMENTE un objeto JSON válido con los siguientes campos (tod
       "normal" - oclusión normal
       "clase_ii" - mordida profunda (si mencionan "mordida profunda", "clase II", "deep bite")
       "clase_iii" - mordida abierta (si mencionan "mordida abierta", "clase III", "open bite")
-      "mordida_cruzada" - bruxismo o mordida cruzada (si mencionan "bruxismo", "mordida cruzada", "crossbite"),
+      "bruxismo" - bruxismo (si mencionan "bruxismo" o que el paciente rechina los dientes),
     "espacioInteroclusalSuficiente": true o false,
     "solucionEspacioInsuficiente": SOLO uno de: "reduccion_oclusal" o "aumento_vertical" (NO uses "ambas")
   },
@@ -220,7 +219,7 @@ IMPORTANTE - Zone Shading (Color por Zonas):
 - Cuando hay zone shading, NO incluyas "shadeCode" (usa cervicalShade, medioShade, incisalShade en su lugar)
 
 IMPORTANTE - Formato de valores:
-- Para "tipoOclusion": USA SOLO los 4 valores permitidos: "normal", "clase_ii", "clase_iii", "mordida_cruzada". Mapeos: "mordida profunda" → "clase_ii", "mordida abierta" → "clase_iii", "bruxismo" → "mordida_cruzada"
+- Para "tipoOclusion": USA SOLO los 4 valores permitidos: "normal", "clase_ii", "clase_iii", "bruxismo". Mapeos: "mordida profunda" → "clase_ii", "mordida abierta" → "clase_iii", "bruxismo" → "bruxismo"
 - Para "texture" y "gloss" (dentro de colorInfo): SIEMPRE devuelve un ARRAY, aunque sea de un solo elemento: ["lisa"] NO "lisa"
 - Para enums de implantes: usa EXACTAMENTE los valores especificados en minúsculas con guiones bajos
 - Para "submissionType": usa "prueba" o "terminado" solamente. Si mencionan "prueba de estructura", "prueba estética", "prueba de metal", etc., mapea a "prueba"
@@ -422,6 +421,7 @@ REGLAS DE ITERACIÓN:
     const message = await anthropic.messages.create({
       model: AI_MODEL,
       max_tokens: AI_MAX_TOKENS,
+      ...AI_REQUEST_OPTIONS,
       messages: [
         {
           role: 'user',
@@ -440,7 +440,9 @@ REGLAS DE ITERACIÓN:
     if (!('content' in message)) {
       throw new Error('Unexpected streaming response from Anthropic API');
     }
-    const responseText = message.content[0].type === 'text' ? message.content[0].text : '';
+    // The response can start with thinking blocks, so look for the text block
+    const textBlock = message.content.find((block) => block.type === 'text');
+    const responseText = textBlock?.type === 'text' ? textBlock.text : '';
 
     // Parse the JSON response
     let parsedResponse;

@@ -1,3 +1,8 @@
+import {
+  getOcclusalContactLabel,
+  getOcclusionTypeLabel,
+  getProximalContactLabel,
+} from '@/lib/occlusionLabels';
 /**
  * Generates a human-readable case summary from order data for lab staff
  */
@@ -133,8 +138,15 @@ export function generateCaseSummary(order: OrderDetail): string {
   if (order.oclusionDiseno) {
     const occlusion = order.oclusionDiseno as any;
     if (occlusion.tipoOclusion) {
-      sections.push(`Tipo de oclusión: ${occlusion.tipoOclusion}.`);
+      sections.push(`Tipo de oclusión: ${getOcclusionTypeLabel(occlusion.tipoOclusion)}.`);
     }
+    if (occlusion.espacioInteroclusalSuficiente === false) {
+      sections.push('Espacio interoclusal limitado.');
+    }
+    const proximal = getProximalContactLabel(occlusion);
+    if (proximal) sections.push(`Contacto proximal: ${proximal}.`);
+    const occlusal = getOcclusalContactLabel(occlusion);
+    if (occlusal) sections.push(`Contacto oclusal: ${occlusal}.`);
   }
 
   // Articulation

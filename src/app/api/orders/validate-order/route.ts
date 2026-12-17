@@ -3,10 +3,10 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { Anthropic } from '@posthog/ai';
 import { captureApiError, getPostHogClient } from '@/lib/posthog-server';
+import { AI_MAX_TOKENS, AI_MODEL, AI_REQUEST_OPTIONS } from '@/lib/ai';
+import { VALIDATION_UNAVAILABLE_ALERT } from '@/lib/validationUnavailable';
 
 // AI Configuration
-const AI_MODEL = 'claude-sonnet-4-20250514';
-const AI_MAX_TOKENS = 1024;
 
 // Types for validation alerts
 export interface ValidationAlert {
@@ -269,6 +269,7 @@ export async function POST(request: NextRequest) {
     const message = await anthropic.messages.create({
       model: AI_MODEL,
       max_tokens: AI_MAX_TOKENS,
+      ...AI_REQUEST_OPTIONS,
       messages: [
         {
           role: 'user',
@@ -286,7 +287,9 @@ export async function POST(request: NextRequest) {
     if (!('content' in message)) {
       throw new Error('Unexpected streaming response from Anthropic API');
     }
-    const responseText = message.content[0].type === 'text' ? message.content[0].text : '';
+    // The response can start with thinking blocks, so look for the text block
+    const textBlock = message.content.find((block) => block.type === 'text');
+    const responseText = textBlock?.type === 'text' ? textBlock.text : '';
 
     // Parse the JSON response
     let parsedResponse: { alerts: ValidationAlert[] };
@@ -299,8 +302,8 @@ export async function POST(request: NextRequest) {
       }
     } catch (parseError) {
       captureApiError(parseError, 'Error parsing validation response', { responseText });
-      // Return empty alerts if parsing fails (don't block the user)
-      parsedResponse = { alerts: [] };
+      // Don't block the user, but don't pretend the order was reviewed
+      parsedResponse = { alerts: [VALIDATION_UNAVAILABLE_ALERT] };
     }
 
     // Ensure alerts array exists
@@ -323,7 +326,7 @@ export async function POST(request: NextRequest) {
       success: true,
       data: {
         isValid: true,
-        alerts: [],
+        alerts: [VALIDATION_UNAVAILABLE_ALERT],
       } as ValidationResponse,
     });
   }

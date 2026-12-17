@@ -22,14 +22,14 @@ type OcclusionSectionProps = {
   errorCount?: number;
 };
 
-type OcclusionType = 'normal' | 'clase_ii' | 'clase_iii' | 'mordida_cruzada';
+type OcclusionType = 'normal' | 'clase_ii' | 'clase_iii' | 'bruxismo';
 type SpaceOption = 'yes' | 'no';
 
 const OCCLUSION_TYPE_OPTIONS: ToggleOption<OcclusionType>[] = [
   { value: 'normal', label: 'Normal', icon: 'check' },
   { value: 'clase_ii', label: 'Mordida Profunda', icon: 'arrowDown' },
   { value: 'clase_iii', label: 'Mordida Abierta', icon: 'arrowUp' },
-  { value: 'mordida_cruzada', label: 'Bruxismo', icon: 'zap' },
+  { value: 'bruxismo', label: 'Bruxismo', icon: 'zap' },
 ];
 
 const SPACE_OPTIONS: ToggleOption<SpaceOption>[] = [
@@ -54,6 +54,8 @@ export const OcclusionSection = forwardRef<HTMLDivElement, OcclusionSectionProps
         // If clearing espacioInteroclusalSuficiente, also clear the solution
         if (field === 'espacioInteroclusalSuficiente') {
           delete updated.solucionEspacioInsuficiente;
+          delete updated.contactoProximal;
+          delete updated.contactoOclusal;
         }
 
         // If no fields left, clear the entire object
@@ -73,6 +75,13 @@ export const OcclusionSection = forwardRef<HTMLDivElement, OcclusionSectionProps
 
       // Clear solution field if space is sufficient
       if (field === 'espacioInteroclusalSuficiente' && value === true) {
+        delete updated.solucionEspacioInsuficiente;
+        delete updated.contactoProximal;
+        delete updated.contactoOclusal;
+      }
+
+      // contactoProximal replaces the legacy field
+      if (field === 'contactoProximal') {
         delete updated.solucionEspacioInsuficiente;
       }
 
@@ -135,24 +144,34 @@ export const OcclusionSection = forwardRef<HTMLDivElement, OcclusionSectionProps
                 <div className="grid grid-cols-2 gap-4">
                   <Select
                     label="Contacto Proximal"
-                    value={oclusionDiseno?.solucionEspacioInsuficiente || ''}
+                    value={
+                      oclusionDiseno.contactoProximal ??
+                      (oclusionDiseno.solucionEspacioInsuficiente === 'reduccion_oclusal'
+                        ? 'ajustado'
+                        : oclusionDiseno.solucionEspacioInsuficiente === 'aumento_vertical'
+                          ? 'amplio'
+                          : '')
+                    }
                     onChange={(e) =>
-                      handleFieldChange(
-                        'solucionEspacioInsuficiente',
-                        e.target.value as OcclusionInfo['solucionEspacioInsuficiente']
-                      )
+                      handleFieldChange('contactoProximal', e.target.value || undefined)
                     }
                     error={errors?.solucionEspacioInsuficiente}
                   >
                     <option value="">Normal</option>
-                    <option value="reduccion_oclusal">Ajustado</option>
-                    <option value="aumento_vertical">Amplio</option>
+                    <option value="ajustado">Ajustado</option>
+                    <option value="amplio">Amplio</option>
                   </Select>
 
-                  <Select label="Contacto Oclusal" defaultValue="">
+                  <Select
+                    label="Contacto Oclusal"
+                    value={oclusionDiseno.contactoOclusal ?? ''}
+                    onChange={(e) =>
+                      handleFieldChange('contactoOclusal', e.target.value || undefined)
+                    }
+                  >
                     <option value="">Normal</option>
-                    <option value="heavy">Fuerte</option>
-                    <option value="light">Ligero</option>
+                    <option value="fuerte">Fuerte</option>
+                    <option value="ligero">Ligero</option>
                   </Select>
                 </div>
               </div>
