@@ -11,6 +11,7 @@ import { AlertsList } from '@/components/ui/AlertsList';
 import { Button } from '@/components/ui/Button';
 import { OrderWithRelations } from '@/types/order';
 import { DashboardAIPrompt } from '@/components/clinic-staff/DashboardAIPrompt';
+import { featureFlags } from '@/lib/featureFlags';
 import Link from 'next/link';
 
 export default function DoctorDashboard() {
@@ -76,7 +77,7 @@ export default function DoctorDashboard() {
           </p>
         </div>
 
-        <DashboardAIPrompt role="doctor" />
+        {featureFlags.enableAIOrderPrompt && <DashboardAIPrompt role="doctor" />}
 
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-6">

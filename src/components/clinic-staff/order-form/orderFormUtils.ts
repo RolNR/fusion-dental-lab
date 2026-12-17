@@ -1,11 +1,5 @@
 import { OrderFormState, OrderFormData } from './OrderForm.types';
-import {
-  createOrder,
-  updateOrder,
-  submitOrderForReview,
-  handleSuccessNavigation,
-} from '@/lib/api/orderFormHelpers';
-import { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { createOrder, updateOrder, submitOrderForReview } from '@/lib/api/orderFormHelpers';
 import { ToothData } from '@/types/tooth';
 import type { AISuggestion } from '@/types/ai-suggestions';
 import { FileCategory } from '@/types/file';
@@ -79,15 +73,13 @@ export async function saveOrder(
   orderId: string | undefined,
   role: 'doctor' | 'assistant',
   formData: OrderFormState,
-  submitForReview: boolean,
-  onSuccess: (() => void) | undefined,
-  router: AppRouterInstance
-): Promise<{ id: string } | void> {
+  submitForReview: boolean
+): Promise<{ id: string }> {
   // Create or update order
   if (orderId) {
     await handleUpdateOrder(role, orderId, formData, submitForReview);
-    // Handle success navigation for updates
-    handleSuccessNavigation(onSuccess, router, role);
+    // Return the id so the caller uploads the selected files before navigating
+    return { id: orderId };
   } else {
     const newOrder = await handleCreateOrder(role, formData, submitForReview);
     // Return new order so caller can redirect to detail page
@@ -394,13 +386,23 @@ export async function uploadFilesToOrder(
   const totalCount = filesToUpload.length;
 
   // Upload files sequentially to track progress better
+  const failed: string[] = [];
   for (let i = 0; i < filesToUpload.length; i++) {
     const { file, category } = filesToUpload[i];
 
-    await uploadFileToR2(orderId, file, category, (progress) => {
-      if (onProgress) {
-        onProgress(i, totalCount, file.name, progress);
-      }
-    });
+    try {
+      await uploadFileToR2(orderId, file, category, (progress) => {
+        if (onProgress) {
+          onProgress(i, totalCount, file.name, progress);
+        }
+      });
+    } catch (error) {
+      console.error(`Error uploading ${file.name}:`, error);
+      failed.push(file.name);
+    }
+  }
+
+  if (failed.length > 0) {
+    throw new Error(`No se subieron: ${failed.join(', ')}`);
   }
 }

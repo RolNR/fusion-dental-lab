@@ -48,6 +48,8 @@ import { AIResultsSummary } from './order-form/AIResultsSummary';
 import type { AISuggestion } from '@/types/ai-suggestions';
 import { InitialToothStatesMap, getToothInitialState } from '@/types/initial-tooth-state';
 import { useToast } from '@/contexts/ToastContext';
+import { featureFlags } from '@/lib/featureFlags';
+import { VALIDATION_UNAVAILABLE_ALERT } from '@/lib/validationUnavailable';
 
 /**
  * Merges bridge material and colorInfo into individual teeth that belong to bridges.
@@ -100,7 +102,7 @@ export function OrderForm({ initialData, orderId, role, onSuccess }: OrderFormPr
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [isParsingAI, setIsParsingAI] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-  const [showFullForm, setShowFullForm] = useState(!!orderId); // Show full form only when editing existing order
+  const [showFullForm, setShowFullForm] = useState(!!orderId || !featureFlags.enableAIOrderPrompt); // Without the AI prompt there is nothing to do first: show the form
   const [showMobileTicket, setShowMobileTicket] = useState(false);
 
   // Refs for scrolling to sections
@@ -509,14 +511,14 @@ export function OrderForm({ initialData, orderId, role, onSuccess }: OrderFormPr
 
       if (!response.ok) {
         console.error('Validation request failed');
-        return [];
+        return [VALIDATION_UNAVAILABLE_ALERT];
       }
 
       const result = await response.json();
       return result.data?.alerts || [];
     } catch (error) {
       console.error('Error validating order:', error);
-      return [];
+      return [VALIDATION_UNAVAILABLE_ALERT];
     }
   };
 
@@ -589,14 +591,7 @@ export function OrderForm({ initialData, orderId, role, onSuccess }: OrderFormPr
         teeth: teethArray.length > 0 ? teethArray : undefined,
       };
 
-      const result = await saveOrderUtil(
-        orderId,
-        role,
-        dataToSave,
-        submitForReview,
-        onSuccess,
-        router
-      );
+      const result = await saveOrderUtil(orderId, role, dataToSave, submitForReview);
 
       // If creating a new order, upload files
       if (result) {
@@ -630,13 +625,17 @@ export function OrderForm({ initialData, orderId, role, onSuccess }: OrderFormPr
           } catch (uploadErr) {
             console.error('Error uploading files:', uploadErr);
             setIsUploadingFiles(false);
-            // Don't fail the whole operation if files fail to upload
-            // User can add them later from detail page
+            // The order is already saved: tell the doctor which files are missing
+            addToast(
+              `La orden se guardó, pero faltan archivos. ${uploadErr instanceof Error ? uploadErr.message : ''}`,
+              'error'
+            );
           }
         }
 
         // Redirect to detail page if requested
-        if (redirectToDetail) {
+        // Edits go back to the list, as before
+        if (redirectToDetail && !orderId) {
           router.push(`/${role}/orders/${result.id}`);
         } else if (onSuccess) {
           onSuccess();
@@ -651,12 +650,13 @@ export function OrderForm({ initialData, orderId, role, onSuccess }: OrderFormPr
         return;
       }
 
-      // When saving as draft, ignore validation errors for missing required fields
+      // A draft that was not saved must always say so
       if (!submitForReview) {
         const validationError = parseValidationError(err);
-        // If it's a validation error, suppress it when saving as draft
-        if (validationError || err.message.includes('archivos STL/PLY obligatorios')) {
-          // Silently ignore validation errors when saving as draft
+        if (validationError) {
+          const reasons = validationError.details.map((detail) => detail.message).join(', ');
+          setError(`No se guardó el borrador: ${reasons}`);
+          addToast(`No se guardó el borrador: ${reasons}`, 'error');
           return;
         }
         // Show toast for draft limit errors
@@ -1056,7 +1056,7 @@ export function OrderForm({ initialData, orderId, role, onSuccess }: OrderFormPr
         )}
 
         {/* AI Prompt - Highlighted Section */}
-        {showAISummary && accumulatedAIValues ? (
+        {!featureFlags.enableAIOrderPrompt ? null : showAISummary && accumulatedAIValues ? (
           <>
             <AIResultsSummary
               confirmedValues={accumulatedAIValues}
