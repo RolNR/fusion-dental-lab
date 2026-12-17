@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { groupIdenticalTeeth } from '@/lib/toothGrouping';
 import { CaseType, RestorationType } from '@prisma/client';
 import { Icons } from '@/components/ui/Icons';
 import { Button } from '@/components/ui/Button';
@@ -431,23 +432,29 @@ function AnexoLine({
 }
 
 function ToothDetailList({ teeth, onJump }: { teeth: ToothData[]; onJump: () => void }) {
-  // Sort by tooth number for stable, readable order
-  const sorted = [...teeth].sort((a, b) => {
-    const an = parseInt(a.toothNumber, 10);
-    const bn = parseInt(b.toothNumber, 10);
-    return an - bn;
-  });
-
   return (
     <ul className="flex flex-col divide-y divide-border rounded-md border border-border bg-muted/10">
-      {sorted.map((tooth) => (
-        <ToothDetailItem key={tooth.toothNumber} tooth={tooth} onJump={onJump} />
+      {groupIdenticalTeeth(teeth).map((group) => (
+        <ToothDetailItem
+          key={group.label}
+          label={group.label}
+          tooth={group.teeth[0]}
+          onJump={onJump}
+        />
       ))}
     </ul>
   );
 }
 
-function ToothDetailItem({ tooth, onJump }: { tooth: ToothData; onJump: () => void }) {
+function ToothDetailItem({
+  label,
+  tooth,
+  onJump,
+}: {
+  label: string;
+  tooth: ToothData;
+  onJump: () => void;
+}) {
   const missing: string[] = [];
   if (!tooth.material) missing.push('material');
   if (!tooth.tipoRestauracion) missing.push('tipo');
@@ -487,11 +494,11 @@ function ToothDetailItem({ tooth, onJump }: { tooth: ToothData; onJump: () => vo
       >
         {/* Tooth number badge */}
         <span
-          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+          className={`flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-bold ${
             isIncomplete ? 'bg-danger/15 text-danger' : 'bg-primary/15 text-primary'
           }`}
         >
-          {tooth.toothNumber}
+          {label}
         </span>
 
         {/* Details */}

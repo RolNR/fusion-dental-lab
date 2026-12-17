@@ -16,56 +16,53 @@ interface WorkTypeToolbarProps {
 interface WorkTypeDefinition {
   id: RestorationType;
   label: string;
-  icon: keyof typeof Icons;
   category: RestorationCategory;
 }
 
 interface CategoryDefinition {
   id: RestorationCategory;
   label: string;
-  icon: keyof typeof Icons;
   color: string;
 }
 
 const CATEGORIES: CategoryDefinition[] = [
-  { id: 'restauracion', label: 'Restauraciones', icon: 'crown', color: 'bg-primary' },
-  { id: 'implante', label: 'Sobre implantes', icon: 'implant', color: 'bg-success' },
-  { id: 'removible', label: 'Prótesis removible', icon: 'denture', color: 'bg-warning' },
-  { id: 'diagnostico', label: 'Diagnóstico', icon: 'lightbulb', color: 'bg-info' },
+  { id: 'restauracion', label: 'Restauraciones', color: 'bg-primary' },
+  { id: 'implante', label: 'Sobre implantes', color: 'bg-success' },
+  { id: 'removible', label: 'Prótesis removible', color: 'bg-warning' },
+  { id: 'diagnostico', label: 'Diagnóstico', color: 'bg-info' },
 ];
 
 const WORK_TYPES: WorkTypeDefinition[] = [
   // Restauraciones por diente
-  { id: 'corona', label: 'Corona', icon: 'crown', category: 'restauracion' },
-  { id: 'puente', label: 'Puente', icon: 'bridge', category: 'restauracion' },
-  { id: 'incrustacion', label: 'Incrustación', icon: 'inlay', category: 'restauracion' },
-  { id: 'maryland', label: 'Maryland', icon: 'bridge', category: 'restauracion' },
-  { id: 'carilla', label: 'Carilla', icon: 'veneer', category: 'restauracion' },
-  { id: 'provisional', label: 'Provisional', icon: 'alertCircle', category: 'restauracion' },
+  { id: 'corona', label: 'Corona', category: 'restauracion' },
+  { id: 'puente', label: 'Puente', category: 'restauracion' },
+  { id: 'incrustacion', label: 'Incrustación', category: 'restauracion' },
+  { id: 'maryland', label: 'Maryland', category: 'restauracion' },
+  { id: 'carilla', label: 'Carilla', category: 'restauracion' },
+  { id: 'provisional', label: 'Provisional', category: 'restauracion' },
 
   // Sobre implantes
-  { id: 'pilar', label: 'Pilar/Abutment', icon: 'abutment', category: 'implante' },
-  { id: 'barra', label: 'Barra', icon: 'bar', category: 'implante' },
-  { id: 'hibrida', label: 'Híbrida', icon: 'hybrid', category: 'implante' },
-  { id: 'toronto', label: 'Toronto', icon: 'hybrid', category: 'implante' },
+  { id: 'pilar', label: 'Pilar/Abutment', category: 'implante' },
+  { id: 'barra', label: 'Barra', category: 'implante' },
+  { id: 'hibrida', label: 'Híbrida', category: 'implante' },
+  { id: 'toronto', label: 'Toronto', category: 'implante' },
 
   // Prótesis removible
-  { id: 'removible', label: 'Removible', icon: 'denture', category: 'removible' },
-  { id: 'parcial', label: 'Parcial', icon: 'denture', category: 'removible' },
-  { id: 'total', label: 'Total', icon: 'denture', category: 'removible' },
-  { id: 'sobredentadura', label: 'Sobredentadura', icon: 'denture', category: 'removible' },
+  { id: 'removible', label: 'Removible', category: 'removible' },
+  { id: 'parcial', label: 'Parcial', category: 'removible' },
+  { id: 'total', label: 'Total', category: 'removible' },
+  { id: 'sobredentadura', label: 'Sobredentadura', category: 'removible' },
 
   // Diagnóstico/Planificación
-  { id: 'encerado', label: 'Encerado', icon: 'waxup', category: 'diagnostico' },
-  { id: 'mockup', label: 'Mock-up', icon: 'mockup', category: 'diagnostico' },
+  { id: 'encerado', label: 'Encerado', category: 'diagnostico' },
+  { id: 'mockup', label: 'Mock-up', category: 'diagnostico' },
   {
     id: 'guia_quirurgica',
     label: 'Guía quirúrgica',
-    icon: 'surgicalGuide',
     category: 'diagnostico',
   },
-  { id: 'prototipo', label: 'Prototipo', icon: 'cube', category: 'diagnostico' },
-  { id: 'guarda_oclusal', label: 'Guarda oclusal', icon: 'guard', category: 'diagnostico' },
+  { id: 'prototipo', label: 'Prototipo', category: 'diagnostico' },
+  { id: 'guarda_oclusal', label: 'Guarda oclusal', category: 'diagnostico' },
 ];
 
 export function WorkTypeToolbar({
@@ -122,7 +119,6 @@ export function WorkTypeToolbar({
       {/* Category buttons */}
       <div className="flex flex-wrap items-center gap-2">
         {CATEGORIES.map((category) => {
-          const Icon = Icons[category.icon];
           const isExpanded = expandedCategory === category.id;
           const typesInCategory = workTypesInCategory(category.id);
           const activeInCategory = activeTool
@@ -139,7 +135,6 @@ export function WorkTypeToolbar({
               disabled={disabled}
               className={getCategoryClassName(category, isExpanded)}
             >
-              <Icon className="h-4 w-4 mr-2" />
               <span>{category.label}</span>
               {activeInCategory && (
                 <span className="ml-1 w-2 h-2 rounded-full bg-white animate-pulse" />
@@ -159,7 +154,6 @@ export function WorkTypeToolbar({
             {CATEGORIES.find((c) => c.id === expandedCategory)?.label}:
           </span>
           {workTypesInCategory(expandedCategory).map((workType) => {
-            const Icon = Icons[workType.icon];
             const isActive = activeTool === workType.id;
 
             return (
@@ -172,7 +166,6 @@ export function WorkTypeToolbar({
                 disabled={disabled}
                 className={getToolClassName(isActive)}
               >
-                <Icon className="h-4 w-4 mr-1.5" />
                 <span>{workType.label}</span>
               </Button>
             );
