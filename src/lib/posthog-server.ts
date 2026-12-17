@@ -4,7 +4,10 @@ let posthogClient: PostHog | null = null;
 
 export function getPostHogClient(): PostHog {
   if (!posthogClient) {
-    posthogClient = new PostHog(process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN!, {
+    const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
+    // Without a token (e.g. local dev) the client is a no-op: analytics must never break a request
+    posthogClient = new PostHog(token || 'disabled', {
+      disabled: !token,
       host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
       flushAt: 1,
       flushInterval: 0,
