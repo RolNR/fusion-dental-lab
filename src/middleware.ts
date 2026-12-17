@@ -1,6 +1,7 @@
 import { withAuth } from 'next-auth/middleware';
 import { NextResponse } from 'next/server';
-import { Role } from '@prisma/client';
+// Type only: a runtime import would pull the whole Prisma client into the middleware bundle
+import type { Role } from '@prisma/client';
 
 export default withAuth(
   function middleware(req) {
@@ -8,11 +9,11 @@ export default withAuth(
     const path = req.nextUrl.pathname;
 
     // Role-based access control
-    if (path.startsWith('/lab-admin') && token?.role !== Role.LAB_ADMIN) {
+    if (path.startsWith('/lab-admin') && token?.role !== ('LAB_ADMIN' satisfies Role)) {
       return NextResponse.redirect(new URL('/unauthorized', req.url));
     }
 
-    if (path.startsWith('/doctor') && token?.role !== Role.DOCTOR) {
+    if (path.startsWith('/doctor') && token?.role !== ('DOCTOR' satisfies Role)) {
       return NextResponse.redirect(new URL('/unauthorized', req.url));
     }
 
