@@ -49,6 +49,8 @@ import type { AISuggestion } from '@/types/ai-suggestions';
 import { InitialToothStatesMap, getToothInitialState } from '@/types/initial-tooth-state';
 import { useToast } from '@/contexts/ToastContext';
 import { featureFlags } from '@/lib/featureFlags';
+import { bridgesFromTeeth, findBridge } from '@/lib/bridgeTeeth';
+import { DraftLimitNotice } from './order-form/DraftLimitNotice';
 import { VALIDATION_UNAVAILABLE_ALERT } from '@/lib/validationUnavailable';
 
 /**
@@ -65,15 +67,7 @@ function mergeTeethWithBridgeData(
   return teethArray.map((tooth) => {
     // Check if this tooth belongs to a bridge
     if (tooth.tipoRestauracion === 'puente') {
-      // Find the bridge this tooth belongs to
-      const bridge = bridges.find((b) => {
-        const start = parseInt(b.startTooth, 10);
-        const end = parseInt(b.endTooth, 10);
-        const toothNum = parseInt(tooth.toothNumber, 10);
-        const minTooth = Math.min(start, end);
-        const maxTooth = Math.max(start, end);
-        return toothNum >= minTooth && toothNum <= maxTooth;
-      });
+      const bridge = findBridge(tooth.toothNumber, bridges);
 
       if (bridge) {
         // Merge bridge material and colorInfo into the tooth
@@ -118,10 +112,16 @@ export function OrderForm({ initialData, orderId, role, onSuccess }: OrderFormPr
 
   // Per-tooth configuration state
   const [selectedToothNumber, setSelectedToothNumber] = useState<string | null>(null);
-  const [teethData, setTeethData] = useState<Map<string, ToothData>>(new Map());
+  const [teethData, setTeethData] = useState<Map<string, ToothData>>(
+    () => new Map((initialData?.teeth ?? []).map((tooth) => [tooth.toothNumber, tooth]))
+  );
   const [teethNumbers, setTeethNumbers] = useState<string[]>([]); // All teeth in the order
   const [selectedForConfig, setSelectedForConfig] = useState<string[]>([]); // Teeth currently selected for bulk config
-  const [bridges, setBridges] = useState<BridgeDefinition[]>([]); // Bridge definitions
+  const [bridges, setBridges] = useState<BridgeDefinition[]>(() =>
+    bridgesFromTeeth(initialData?.teeth ?? [], initialData?.initialToothStates ?? {})
+  );
+  // Id of an order created in this form, so a retry updates it instead of creating another
+  const createdOrderIdRef = useRef<string | null>(null);
   const [odontogramInitialStep, setOdontogramInitialStep] = useState<1 | 2>(1); // Start on Step 2 when AI fills teeth
 
   // AI suggestions state
@@ -168,17 +168,6 @@ export function OrderForm({ initialData, orderId, role, onSuccess }: OrderFormPr
       });
     }
   }, [role, orderId]);
-
-  // Initialize teeth data from initialData when editing
-  useEffect(() => {
-    if (initialData?.teeth && initialData.teeth.length > 0) {
-      const initialTeethMap = new Map<string, ToothData>();
-      initialData.teeth.forEach((tooth) => {
-        initialTeethMap.set(tooth.toothNumber, tooth);
-      });
-      setTeethData(initialTeethMap);
-    }
-  }, [initialData]);
 
   // Parse teethNumbers and manage tooth selection
   useEffect(() => {
@@ -588,10 +577,20 @@ export function OrderForm({ initialData, orderId, role, onSuccess }: OrderFormPr
       // Merge teeth array into formData
       const dataToSave = {
         ...formData,
-        teeth: teethArray.length > 0 ? teethArray : undefined,
+        // An existing order needs the empty list too, to remove its teeth
+        teeth:
+          teethArray.length > 0 || orderId || createdOrderIdRef.current ? teethArray : undefined,
       };
 
-      const result = await saveOrderUtil(orderId, role, dataToSave, submitForReview);
+      const result = await saveOrderUtil(
+        orderId ?? createdOrderIdRef.current ?? undefined,
+        role,
+        dataToSave,
+        submitForReview,
+        (id) => {
+          createdOrderIdRef.current = id;
+        }
+      );
 
       // If creating a new order, upload files
       if (result) {
@@ -1009,6 +1008,8 @@ export function OrderForm({ initialData, orderId, role, onSuccess }: OrderFormPr
       className={showFullForm ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6' : undefined}
     >
       <div className="space-y-4 sm:space-y-6">
+        {!orderId && role === 'doctor' && <DraftLimitNotice />}
+
         {/* Validation Error Summary */}
         {showErrorSummary && validationErrors.size > 0 && (
           <ValidationErrorSummary

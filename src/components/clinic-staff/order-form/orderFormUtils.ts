@@ -39,9 +39,11 @@ export async function fetchDoctors() {
 export async function handleCreateOrder(
   role: 'doctor' | 'assistant',
   formData: OrderFormState,
-  submitForReview: boolean
+  submitForReview: boolean,
+  onCreated?: (id: string) => void
 ) {
-  const newOrder = await createOrder(role, formData);
+  const newOrder = await createOrder(role, { ...formData, submitForReview });
+  onCreated?.(newOrder.id);
 
   if (submitForReview) {
     await submitOrderForReview(role, newOrder.id);
@@ -73,7 +75,8 @@ export async function saveOrder(
   orderId: string | undefined,
   role: 'doctor' | 'assistant',
   formData: OrderFormState,
-  submitForReview: boolean
+  submitForReview: boolean,
+  onCreated?: (id: string) => void
 ): Promise<{ id: string }> {
   // Create or update order
   if (orderId) {
@@ -81,7 +84,7 @@ export async function saveOrder(
     // Return the id so the caller uploads the selected files before navigating
     return { id: orderId };
   } else {
-    const newOrder = await handleCreateOrder(role, formData, submitForReview);
+    const newOrder = await handleCreateOrder(role, formData, submitForReview, onCreated);
     // Return new order so caller can redirect to detail page
     return newOrder;
   }
@@ -155,7 +158,8 @@ export function initializeFormState(initialData?: OrderFormData): OrderFormState
     patientId: initialData?.patientId || '',
     description: initialData?.description || '',
     notes: initialData?.notes || '',
-    fechaEntregaDeseada: initialData?.fechaEntregaDeseada || '',
+    // The date input only accepts YYYY-MM-DD; saved orders return a full timestamp
+    fechaEntregaDeseada: initialData?.fechaEntregaDeseada?.slice(0, 10) || '',
     aiPrompt: initialData?.aiPrompt || '',
     teethNumbers: initialData?.teethNumbers || '',
     initialToothStates: initialData?.initialToothStates || {},

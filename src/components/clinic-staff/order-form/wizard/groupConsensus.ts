@@ -11,12 +11,29 @@ export interface GroupState {
   hasMixedValues: boolean;
 }
 
-/** Returns the common value if all non-empty items agree, otherwise null */
+/**
+ * Returns the common value only if every item has it, otherwise null.
+ * A piece with no value counts as a disagreement, so the card shows the "mixed" warning
+ * instead of presenting a value that some pieces of the group don't have.
+ */
 function consensus(values: (string | null | undefined)[]): string | null {
-  const nonEmpty = values.filter((v) => v != null && v !== '');
-  if (nonEmpty.length === 0) return null;
-  const first = nonEmpty[0];
-  return nonEmpty.every((v) => v === first) ? (first as string) : null;
+  const first = values[0];
+  if (!first) return null;
+  return values.every((v) => v === first) ? first : null;
+}
+
+/** Material and color a newly added piece takes from its group, when the whole group agrees */
+export function inheritGroupConfig<T extends { material?: string; colorInfo?: unknown }>(
+  peers: T[]
+): Partial<Pick<T, 'material' | 'colorInfo'>> {
+  const shared: Partial<Pick<T, 'material' | 'colorInfo'>> = {};
+  for (const key of ['material', 'colorInfo'] as const) {
+    const first = peers[0]?.[key];
+    if (first && peers.every((p) => JSON.stringify(p[key]) === JSON.stringify(first))) {
+      Object.assign(shared, { [key]: first });
+    }
+  }
+  return shared;
 }
 
 /**

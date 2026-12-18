@@ -86,6 +86,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         orders,
+        maxDrafts: MAX_DRAFTS_PER_DOCTOR,
         pagination: {
           page,
           limit,
@@ -118,7 +119,14 @@ export async function POST(request: NextRequest) {
 
     const doctorId = session.user.id;
 
-    // Check draft limit before creating a new order
+    const body = await request.json();
+
+    // Determine if draft or full order
+    const isDraft = body.patientName === undefined || body.patientName === '';
+
+    // The draft limit applies to saving drafts, not to sending an order to the lab.
+    // The client flag only counts for a complete order, so it can't be used to stash drafts.
+    const isSendingToLab = body.submitForReview === true && !isDraft;
     const draftCount = await prisma.order.count({
       where: {
         doctorId,
@@ -126,20 +134,15 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    if (draftCount >= MAX_DRAFTS_PER_DOCTOR) {
+    if (!isSendingToLab && draftCount >= MAX_DRAFTS_PER_DOCTOR) {
       return NextResponse.json(
         {
-          error: `Has alcanzado el límite de ${MAX_DRAFTS_PER_DOCTOR} borradores. Por favor, envía o elimina algunos borradores antes de crear uno nuevo.`,
+          error: `Has alcanzado el límite de ${MAX_DRAFTS_PER_DOCTOR} borradores. Puedes enviar esta orden al laboratorio, o eliminar un borrador en otra pestaña y volver a guardar.`,
         },
         { status: 400 }
       );
     }
 
-    // Parse and validate request body
-    const body = await request.json();
-
-    // Determine if draft or full order
-    const isDraft = body.patientName === undefined || body.patientName === '';
     const schema = isDraft ? orderDraftSchema : orderCreateSchema;
     const validatedData = schema.parse(body);
 

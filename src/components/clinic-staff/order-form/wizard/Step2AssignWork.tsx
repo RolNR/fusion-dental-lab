@@ -15,6 +15,7 @@ import {
   getToothConfigStatus,
 } from '@/types/tooth';
 import { InitialToothStatesMap, getToothInitialState } from '@/types/initial-tooth-state';
+import { findBridge } from '@/lib/bridgeTeeth';
 
 interface Step2AssignWorkProps {
   initialStates: InitialToothStatesMap;
@@ -84,14 +85,7 @@ export function Step2AssignWork({
     for (const [toothNumber, data] of teethData) {
       if (data.tipoRestauracion === 'puente') {
         // Find which bridge this tooth belongs to
-        const bridge = bridges.find((b) => {
-          const start = parseInt(b.startTooth, 10);
-          const end = parseInt(b.endTooth, 10);
-          const tooth = parseInt(toothNumber, 10);
-          const minTooth = Math.min(start, end);
-          const maxTooth = Math.max(start, end);
-          return tooth >= minTooth && tooth <= maxTooth;
-        });
+        const bridge = findBridge(toothNumber, bridges);
         if (bridge) {
           map.set(toothNumber, bridge);
         }

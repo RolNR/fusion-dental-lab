@@ -59,7 +59,8 @@ export async function updateOrderWithTeeth(params: UpdateOrderWithTeethParams) {
             },
           },
           update: {
-            material: tooth.material,
+            // null clears a material that no longer applies
+            material: tooth.material ?? null,
             colorInfo: tooth.colorInfo,
             tipoRestauracion: tooth.tipoRestauracion,
             trabajoSobreImplante: tooth.trabajoSobreImplante,

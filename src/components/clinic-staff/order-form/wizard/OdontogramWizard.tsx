@@ -18,6 +18,8 @@ import {
   getToothInitialState,
 } from '@/types/initial-tooth-state';
 import { useToast } from '@/contexts/ToastContext';
+import { getTeethInRange } from '@/lib/bridgeTeeth';
+import { inheritGroupConfig } from './groupConsensus';
 
 interface OdontogramWizardProps {
   initialStates?: InitialToothStatesMap;
@@ -34,72 +36,6 @@ interface OdontogramWizardProps {
 // Generate unique ID for bridges
 function generateBridgeId(): string {
   return `bridge_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-}
-
-// Get teeth numbers in a range (same quadrant/arch)
-function getTeethInRange(
-  start: string,
-  end: string,
-  initialStates: InitialToothStatesMap
-): string[] {
-  const startNum = parseInt(start, 10);
-  const endNum = parseInt(end, 10);
-
-  // Determine arch and quadrant
-  const startQuadrant = Math.floor(startNum / 10);
-  const endQuadrant = Math.floor(endNum / 10);
-
-  // Must be in same arch (upper: 1,2 or lower: 3,4)
-  const startIsUpper = startQuadrant <= 2;
-  const endIsUpper = endQuadrant <= 2;
-  if (startIsUpper !== endIsUpper) {
-    return []; // Can't span arches
-  }
-
-  // Get all teeth in range
-  const teeth: string[] = [];
-
-  if (startIsUpper) {
-    // Upper arch: quadrants 1 and 2
-    // Q1: 18,17,16,15,14,13,12,11 (right to midline)
-    // Q2: 21,22,23,24,25,26,27,28 (midline to left)
-    const q1Teeth = [18, 17, 16, 15, 14, 13, 12, 11];
-    const q2Teeth = [21, 22, 23, 24, 25, 26, 27, 28];
-    const upperOrder = [...q1Teeth, ...q2Teeth];
-
-    const startIdx = upperOrder.indexOf(startNum);
-    const endIdx = upperOrder.indexOf(endNum);
-
-    if (startIdx === -1 || endIdx === -1) return [];
-
-    const minIdx = Math.min(startIdx, endIdx);
-    const maxIdx = Math.max(startIdx, endIdx);
-
-    for (let i = minIdx; i <= maxIdx; i++) {
-      teeth.push(upperOrder[i].toString());
-    }
-  } else {
-    // Lower arch: quadrants 4 and 3
-    // Q4: 48,47,46,45,44,43,42,41 (right to midline)
-    // Q3: 31,32,33,34,35,36,37,38 (midline to left)
-    const q4Teeth = [48, 47, 46, 45, 44, 43, 42, 41];
-    const q3Teeth = [31, 32, 33, 34, 35, 36, 37, 38];
-    const lowerOrder = [...q4Teeth, ...q3Teeth];
-
-    const startIdx = lowerOrder.indexOf(startNum);
-    const endIdx = lowerOrder.indexOf(endNum);
-
-    if (startIdx === -1 || endIdx === -1) return [];
-
-    const minIdx = Math.min(startIdx, endIdx);
-    const maxIdx = Math.max(startIdx, endIdx);
-
-    for (let i = minIdx; i <= maxIdx; i++) {
-      teeth.push(lowerOrder[i].toString());
-    }
-  }
-
-  return teeth;
 }
 
 export function OdontogramWizard({
@@ -307,7 +243,7 @@ export function OdontogramWizard({
           }
 
           // Second click - complete bridge
-          const teethInRange = getTeethInRange(bridgeStart, toothNumber, initialStates);
+          const teethInRange = getTeethInRange(bridgeStart, toothNumber);
 
           if (teethInRange.length === 0) {
             // Teeth are in different arches
@@ -337,6 +273,7 @@ export function OdontogramWizard({
             startTooth: bridgeStart,
             endTooth: toothNumber,
             pontics,
+            ...inheritGroupConfig(bridges),
           };
 
           setBridges((prev) => [...prev, bridge]);
@@ -384,6 +321,11 @@ export function OdontogramWizard({
         const currentData = teethData.get(toothNumber);
         const newTeethData = new Map(teethData);
 
+        if (currentData?.tipoRestauracion === 'puente') {
+          addToast('Para cambiar este diente, primero quita el puente', 'warning');
+          return;
+        }
+
         if (currentData?.tipoRestauracion === step2Tool) {
           // Toggle off - remove work assignment
           newTeethData.delete(toothNumber);
@@ -391,9 +333,15 @@ export function OdontogramWizard({
           // Toggle on - assign work
           const isImplante = state === 'IMPLANTE';
           const implantInfo = implantData.get(toothNumber);
+          const shared = inheritGroupConfig(
+            Array.from(teethData.values()).filter(
+              (t) => t.toothNumber !== toothNumber && t.tipoRestauracion === step2Tool
+            )
+          );
+          // Materials depend on the work type: changing it drops the previous one
+          const material = currentData?.tipoRestauracion ? undefined : currentData?.material;
           newTeethData.set(toothNumber, {
             toothNumber,
-            tipoRestauracion: step2Tool,
             trabajoSobreImplante: isImplante || undefined,
             informacionImplante:
               isImplante && implantInfo
@@ -409,6 +357,9 @@ export function OdontogramWizard({
                   }
                 : undefined,
             ...currentData,
+            tipoRestauracion: step2Tool,
+            material: shared.material ?? material,
+            colorInfo: shared.colorInfo ?? currentData?.colorInfo,
           });
         }
 
@@ -419,6 +370,7 @@ export function OdontogramWizard({
     [
       step2Tool,
       bridgeStart,
+      bridges,
       initialStates,
       teethData,
       implantData,
@@ -447,18 +399,14 @@ export function OdontogramWizard({
     (toothNumber: string) => {
       // Check if this tooth is part of a bridge by computing the range for each bridge
       const parentBridge = bridges.find((b) => {
-        const teethInRange = getTeethInRange(b.startTooth, b.endTooth, initialStates);
+        const teethInRange = getTeethInRange(b.startTooth, b.endTooth);
         return teethInRange.includes(toothNumber);
       });
 
       if (parentBridge) {
         // Remove entire bridge and ALL its teeth (using getTeethInRange to get all teeth)
         const newTeethData = new Map(teethData);
-        const teethToRemove = getTeethInRange(
-          parentBridge.startTooth,
-          parentBridge.endTooth,
-          initialStates
-        );
+        const teethToRemove = getTeethInRange(parentBridge.startTooth, parentBridge.endTooth);
         teethToRemove.forEach((t) => newTeethData.delete(t));
         setTeethData(newTeethData);
         setBridges((prev) => prev.filter((b) => b.id !== parentBridge.id));
@@ -470,7 +418,7 @@ export function OdontogramWizard({
       }
       updateTeethInOrder();
     },
-    [teethData, bridges, initialStates, setTeethData, setBridges, updateTeethInOrder]
+    [teethData, bridges, setTeethData, setBridges, updateTeethInOrder]
   );
 
   // Handle bridge update
@@ -489,7 +437,7 @@ export function OdontogramWizard({
 
       // Remove ALL bridge teeth from teethData (using getTeethInRange to get all teeth)
       const newTeethData = new Map(teethData);
-      const teethToRemove = getTeethInRange(bridge.startTooth, bridge.endTooth, initialStates);
+      const teethToRemove = getTeethInRange(bridge.startTooth, bridge.endTooth);
       teethToRemove.forEach((t) => newTeethData.delete(t));
       setTeethData(newTeethData);
 
@@ -497,7 +445,7 @@ export function OdontogramWizard({
       setBridges((prev) => prev.filter((b) => b.id !== bridgeId));
       updateTeethInOrder();
     },
-    [bridges, teethData, initialStates, setTeethData, setBridges, updateTeethInOrder]
+    [bridges, teethData, setTeethData, setBridges, updateTeethInOrder]
   );
 
   const handleStepClick = useCallback((step: 1 | 2) => {

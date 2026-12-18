@@ -387,7 +387,7 @@ export const orderSubmitRepairSchema = orderCreateSchema.extend({
 
 // Schema for updating orders
 export const orderUpdateSchema = z.object({
-  patientName: z.string().min(1).optional(),
+  patientName: z.string().optional(), // Drafts may not have a name yet; submit requires it
   patientId: z.string().optional(),
   description: z.string().optional(),
   notes: z.string().optional(),
@@ -412,7 +412,11 @@ export const orderUpdateSchema = z.object({
     .array(
       z.object({
         toothNumber: z.string().min(1),
-        material: z.string().optional(),
+        material: z
+          .string()
+          .nullable()
+          .optional()
+          .transform((val) => val ?? undefined),
         colorInfo: z
           .union([colorInfoSchema, z.null()])
           .optional()

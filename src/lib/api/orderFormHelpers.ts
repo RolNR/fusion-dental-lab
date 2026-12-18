@@ -12,7 +12,7 @@ type RoleType = 'doctor' | 'assistant';
  */
 export async function createOrder(
   role: RoleType,
-  formData: OrderFormData
+  formData: OrderFormData & { submitForReview?: boolean }
 ): Promise<{ id: string }> {
   const response = await fetch(buildOrdersPath(role), {
     method: 'POST',
