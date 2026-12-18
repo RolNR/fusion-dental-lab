@@ -48,22 +48,14 @@ export const SCAN_CATEGORY_LABELS: Record<ScanCategory, string> = {
  * Returns null if no pattern matches.
  */
 export function detectScanCategoryFromFilename(filename: string): ScanCategory | null {
-  const lower = filename.toLowerCase();
+  // Drop the extension; keywords match as whole words, so "lower.stl", "Lower-Jaw.stl",
+  // "2026_upper.stl" and "MORDIDA.stl" all match but "superior" never matches "sup"
+  const name = filename.toLowerCase().replace(/\.[a-z0-9]+$/, '');
+  const hasWord = (words: string) => new RegExp(`(?<![a-z])(?:${words})(?![a-z])`).test(name);
 
-  // Upper arch patterns
-  if (/_upper|_sup|_maxilar|_superior|upper_|sup_|maxilar_/.test(lower)) {
-    return 'upper';
-  }
-
-  // Lower arch patterns
-  if (/_lower|_inf|_mandibular|_inferior|lower_|inf_|mandibular_/.test(lower)) {
-    return 'lower';
-  }
-
-  // Bite patterns
-  if (/_bite|_mordida|_oclusion|_occlusion|bite_|mordida_|oclusion_/.test(lower)) {
-    return 'bite';
-  }
+  if (hasWord('upper(?:jaw)?|maxil+ary|maxilar|maxila|superior|sup')) return 'upper';
+  if (hasWord('lower(?:jaw)?|mandib(?:ular|le)|mandibula|inferior|inf')) return 'lower';
+  if (hasWord('bite(?:scan|registration)?|mordida|oclusion|occlusion')) return 'bite';
 
   return null;
 }
